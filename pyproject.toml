@@ -28,6 +28,19 @@ dependencies = [
   "python-dotenv==1.0.0",
   "scipy==1.11.4",
   "numpy==1.26.2",
+  "requests>=2.25.0",
+]
+
+[project.optional-dependencies]
+visualization = [
+  "matplotlib>=3.7.0",
+  "seaborn>=0.12.0",
+]
+full = [
+  "matplotlib>=3.7.0",
+  "seaborn>=0.12.0",
+  "dm_control>=1.0.0",
+  "mujoco>=3.0.0",
 ]
 
 [project.scripts]

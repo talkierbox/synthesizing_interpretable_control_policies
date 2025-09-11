@@ -15,7 +15,6 @@
 
 """Class for evaluating programs proposed by the Sampler."""
 import ast
-import re
 from collections.abc import Sequence
 import copy
 from typing import Any, Tuple
@@ -78,7 +77,7 @@ def _trim_function_body(generated_code: str) -> str:
   """Extracts the body of the generated function, trimming anything after it."""
   if not generated_code:
     return ''
-  if not type(generated_code) is str:
+  if not isinstance(generated_code, str):
     generated_code = str(generated_code)
 
   method_name = "fake_function_header"
@@ -150,7 +149,15 @@ class Evaluator:
       function_to_evolve: str,
       function_to_run: str,
       inputs: Sequence[Any],
+<<<<<<< Updated upstream
       timeout_seconds: int = 30,
+=======
+      method_str: str,
+      method_matcher: Pattern,
+      method_name_matcher: Pattern,
+      timeout_seconds: int = 30,
+      metrics_tracker = None
+>>>>>>> Stashed changes
   ):
     self._database = database
     self._template = template
@@ -159,6 +166,13 @@ class Evaluator:
     self._inputs = inputs
     self._timeout_seconds = timeout_seconds
     self._sandbox = sbox
+<<<<<<< Updated upstream
+=======
+    self._method_matcher = method_matcher
+    self._method_str = method_str
+    self._method_name_matcher = method_name_matcher
+    self._metrics_tracker = metrics_tracker
+>>>>>>> Stashed changes
 
   def analyse(
       self,
@@ -167,17 +181,66 @@ class Evaluator:
       version_generated: int | None,
   ) -> None:
     """Compiles the sample into a program and executes it on test inputs."""
+<<<<<<< Updated upstream
     new_function, program = _sample_to_program(
         sample, version_generated, self._template, self._function_to_evolve)
+=======
+    import time
+    
+    # Log program generated
+    if self._metrics_tracker:
+      self._metrics_tracker.log_program_generated(sample)
+    
+    try:
+      new_function, program = _sample_to_program(
+          sample, version_generated, self._template, self._function_to_evolve, 
+          self._method_str, self._method_matcher, self._method_name_matcher)
+      
+      # Log syntax valid
+      if self._metrics_tracker:
+        self._metrics_tracker.log_program_syntax_valid(sample)
+      
+    except Exception as e:
+      if self._metrics_tracker:
+        self._metrics_tracker.log_error("syntax", str(e), sample)
+      return
+>>>>>>> Stashed changes
 
     scores_per_test = {}
-    for current_input in self._inputs:            # runs the function on all inputs provided in the launch command
-      test_output, runs_ok = self._sandbox.run(
-          program, self._function_to_run, current_input, self._timeout_seconds)
-      if (runs_ok and not _calls_ancestor(program, self._function_to_evolve)
-          and test_output is not None):
-        if not isinstance(test_output, (int, float)):
-          raise ValueError('@function.run did not return an int/float score.')
-        scores_per_test[current_input] = test_output
+    for current_input in self._inputs:
+      try:
+        start_time = time.time()
+        test_output, runs_ok = self._sandbox.run(
+            program, self._function_to_run, current_input, self._timeout_seconds)
+        execution_time = time.time() - start_time
+        
+        if runs_ok:
+          if self._metrics_tracker:
+            self._metrics_tracker.log_program_executed(sample, execution_time)
+          
+          if (not _calls_ancestor(program, self._function_to_evolve) and 
+              test_output is not None):
+            if not isinstance(test_output, (int, float)):
+              if self._metrics_tracker:
+                self._metrics_tracker.log_error("runtime", "@function.run did not return an int/float score.", sample)
+              continue
+            
+            scores_per_test[current_input] = test_output
+            if self._metrics_tracker:
+              self._metrics_tracker.log_program_successful(sample, test_output, island_id)
+        else:
+          if self._metrics_tracker:
+            if execution_time >= self._timeout_seconds:
+              self._metrics_tracker.log_error("timeout", f"Program timed out after {execution_time:.2f}s", sample)
+            else:
+              self._metrics_tracker.log_error("runtime", "Program execution failed", sample)
+              
+      except Exception as e:
+        if self._metrics_tracker:
+          self._metrics_tracker.log_error("runtime", str(e), sample)
+    
     if scores_per_test:
       self._database.register_program(new_function, island_id, scores_per_test)
+      if self._metrics_tracker:
+        function_name = f"{self._function_to_evolve}_v{version_generated or 0}"
+        self._metrics_tracker.log_program_registered(island_id or 0, function_name)

@@ -26,15 +26,28 @@ from funsearch import programs_database
 class LLM:
   """Language model that predicts continuation of provided source code."""
 
-  def __init__(self, samples_per_prompt: int, model: llm.Model, log_path=None) -> None: # samples_per_prompt is 2 (number of times the same prompt is used)
+  def __init__(self, samples_per_prompt: int, model: llm.Model, log_path=None, metrics_tracker=None) -> None:
     self._samples_per_prompt = samples_per_prompt
     self.model = model
     self.prompt_count = 0
     self.log_path = log_path
+    self.metrics_tracker = metrics_tracker
 
   def _draw_sample(self, prompt: str) -> str:
     """Returns a predicted continuation of `prompt`."""
+    import time
+    start_time = time.time()
     response = self.model.prompt(prompt)
+    response_time = time.time() - start_time
+    
+    # Log metrics
+    if self.metrics_tracker:
+      self.metrics_tracker.log_llm_call(
+        prompt_length=len(prompt.split()),
+        response_length=len(str(response).split()),
+        response_time=response_time
+      )
+    
     self._log(prompt, response, self.prompt_count)
     self.prompt_count += 1
     return response

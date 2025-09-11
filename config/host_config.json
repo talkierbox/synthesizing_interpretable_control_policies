@@ -1,0 +1,12 @@
+{
+  "model_name": "gpt-oss:20b",
+  "samples_per_prompt": 4,
+  "timeout_seconds": 60,
+  "max_iterations": 1000,
+  "num_samplers": 20,
+  "num_evaluators": 2,
+  "sandbox_type": "ExternalProcessSandbox",
+  "output_path": "./data/",
+  "ollama_host": "localhost",
+  "ollama_port": 11434
+}

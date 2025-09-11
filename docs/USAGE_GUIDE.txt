@@ -1,0 +1,306 @@
+===============================================================================
+               FunSearch: Synthesizing Interpretable Control Policies
+                              USAGE GUIDE & COMMANDS
+===============================================================================
+
+This guide shows you how to run different experiments with the enhanced FunSearch
+system. The system automatically generates regex patterns and provides comprehensive
+metrics tracking with visualization.
+
+===============================================================================
+🚀 QUICK START
+===============================================================================
+
+OPTION 1: Interactive Setup (Recommended)
+------------------------------------------
+./quick_start.sh
+
+This enhanced script provides:
+- Interactive experiment selection (4 different experiments)
+- Configuration options (example_config.json, defaults, or custom)
+- Automatic Docker setup and data directory creation
+- Real-time progress feedback and result location
+- Support for all control and robot design experiments
+
+OPTION 2: Manual Setup
+----------------------
+1. Build the Docker container:
+   docker build . -t funsearch
+
+2. Create data directory:
+   mkdir -p data
+
+3. Run a basic experiment:
+   docker run --network host -it -v ./data:/workspace/data funsearch
+   funsearch run examples/dm_control_swingup_spec.py 1 --enable_plots
+
+4. Check your results in the ./data/ directory:
+   ls -la data/
+
+===============================================================================
+📋 AVAILABLE EXPERIMENTS
+===============================================================================
+
+🎯 CONTROL POLICY SYNTHESIS
+---------------------------
+
+1. Pendulum Swing-Up Task:
+   Description: Learn to swing up and balance an inverted pendulum
+   Function: policy(obs) -> float  # Returns control action [-1, 1]
+   
+   Basic:     funsearch run examples/dm_control_swingup_spec.py 1
+   With plots: funsearch run examples/dm_control_swingup_spec.py 1 --enable_plots
+   Extended:   funsearch run examples/dm_control_swingup_spec.py 5 --timeout 120
+
+2. Ball-in-Cup Task:
+   Description: Learn to catch a ball in a cup using arm control
+   Function: policy(obs) -> np.ndarray  # Returns joint control actions
+   
+   Basic:     funsearch run examples/dm_control_ballcup_spec.py 1
+   With plots: funsearch run examples/dm_control_ballcup_spec.py 1 --enable_plots
+
+🤖 ROBOT MORPHOLOGY DESIGN
+---------------------------
+
+3. Robot Grammar Evolution (Program-based):
+   Description: Evolve robot morphologies using rule sequences
+   Function: robot(input_list) -> int  # Returns next grammar rule or -1 to stop
+   
+   Basic:     funsearch run robot_search/robogrammar_program_search_spec.py RidgedTerrainTask
+   Advanced:  funsearch run robot_search/robogrammar_program_search_spec.py RidgedTerrainTask --timeout 180
+
+4. Robot Grammar Evolution (List-based):
+   Description: Generate complete robot design as list of rules
+   Function: robot() -> List[int]  # Returns complete rule sequence
+   
+   Basic:     funsearch run robot_search/robogrammar_list_search_spec.py RidgedTerrainTask
+
+===============================================================================
+⚙️ CONFIGURATION OPTIONS
+===============================================================================
+
+🔧 COMMAND LINE OPTIONS
+-----------------------
+
+Core Settings:
+  --model_name MODEL       LLM model to use (default: starcoder-7b:latest)
+  --timeout SECONDS        Execution timeout per program (default: 30)
+  --iterations N           Max iterations (-1 = unlimited, default: -1)
+  --samplers N             Number of parallel samplers (default: 15)
+
+Execution:
+  --sandbox_type TYPE      Sandbox: ContainerSandbox or ExternalProcessSandbox
+  --output_path PATH       Directory for logs and results (default: ./data/)
+
+Monitoring:
+  --enable_plots           Generate visualization plots
+  --config_file FILE.json  Load settings from JSON configuration
+
+📄 CONFIGURATION FILES
+----------------------
+
+Create custom configuration files like example_config.json:
+
+{
+  "model_name": "starcoder2:control",
+  "samples_per_prompt": 4,
+  "timeout_seconds": 60,
+  "max_iterations": 1000,
+  "num_samplers": 20,
+  "sandbox_type": "ExternalProcessSandbox",
+  "output_path": "./experiments/"
+}
+
+Use with: --config_file example_config.json
+
+===============================================================================
+📊 MONITORING & VISUALIZATION
+===============================================================================
+
+🎯 METRICS TRACKED
+------------------
+- Program generation success rates
+- Syntax validation and execution statistics
+- LLM performance (response times, token usage)
+- Score evolution and improvement over time
+- Error categorization (syntax, runtime, timeout)
+- Island-based population dynamics
+
+📈 OUTPUT FILES (Saved to Host ./data/)
+---------------------------------------
+Your experiment creates files in ./data/TIMESTAMP/ on your local machine:
+
+  ./data/TIMESTAMP/                       # Experiment directory
+  ├── experiment_metrics.json             # Raw metrics data
+  ├── metrics.log                         # Detailed event log
+  ├── plots/                              # Visualization plots
+  │   ├── score_evolution.png             # Performance over time
+  │   ├── success_rates.png               # Pipeline statistics
+  │   ├── error_breakdown.png             # Error analysis
+  │   └── llm_metrics.png                 # Model performance
+  ├── prompt_*.log                        # LLM prompts sent to model
+  ├── response_*.log                      # LLM responses received
+  ├── sandbox*/                           # Program execution logs
+  ├── best_program_*.py                   # Best evolved programs per island
+  └── backups/                            # Program database snapshots
+      └── program_db_priority_*.pickle    # Resumable database files
+
+All files are accessible on your host machine even after the container stops!
+
+===============================================================================
+🔥 EXAMPLE COMMANDS
+===============================================================================
+
+🎯 QUICK EXPERIMENTS (1-5 minutes)
+-----------------------------------
+
+# Test pendulum with basic settings
+funsearch run examples/dm_control_swingup_spec.py 1 --timeout 30
+
+# Robot design with fast iteration
+funsearch run robot_search/robogrammar_program_search_spec.py RidgedTerrainTask --timeout 60
+
+🚀 PRODUCTION RUNS (30+ minutes)
+--------------------------------
+
+# High-performance pendulum experiment
+funsearch run examples/dm_control_swingup_spec.py 10 \
+  --model_name "starcoder2:control" \
+  --timeout 120 \
+  --samplers 25 \
+  --iterations 1000 \
+  --enable_plots
+
+# Robot design with comprehensive search
+funsearch run robot_search/robogrammar_program_search_spec.py RidgedTerrainTask \
+  --config_file example_config.json \
+  --enable_plots
+
+🔬 DEBUGGING & ANALYSIS
+-----------------------
+
+# Verbose logging with plots
+funsearch run examples/dm_control_swingup_spec.py 1 \
+  --enable_plots \
+  --timeout 60 \
+  --samplers 5
+
+# Load and continue from backup
+funsearch run examples/dm_control_swingup_spec.py 5 \
+  --load_backup data/backups/program_db_priority_TIMESTAMP_0.pickle
+
+===============================================================================
+🐳 DOCKER USAGE & DATA MAPPING
+===============================================================================
+
+🏗️ BUILD CONTAINER
+------------------
+docker build . -t funsearch
+
+📁 DATA MAPPING EXPLAINED
+-------------------------
+The Docker setup maps your local ./data/ folder to the container's /workspace/data/
+This ensures ALL logs, metrics, and results are saved to your host machine:
+
+Host Directory          →  Container Directory
+./data/                 →  /workspace/data/
+./data/TIMESTAMP/       →  /workspace/data/TIMESTAMP/
+./data/TIMESTAMP/plots/ →  /workspace/data/TIMESTAMP/plots/
+
+Important: Always use -v ./data:/workspace/data to preserve your results!
+
+🔍 VERIFY DATA MAPPING WORKS:
+Before running experiments, test the mapping:
+  mkdir -p data
+  docker run --rm -v ./data:/workspace/data funsearch touch /workspace/data/test_file
+  ls ./data/test_file  # Should show the file exists on host
+  rm ./data/test_file  # Clean up test file
+
+🏃 RUN EXPERIMENTS
+------------------
+
+# Interactive session with data mounting (RECOMMENDED)
+docker run --network host -it -v ./data:/workspace/data funsearch
+
+# Inside container, all logs go to /workspace/data (which maps to your ./data/)
+funsearch run examples/dm_control_swingup_spec.py 1 --enable_plots
+
+# Direct experiment execution (logs saved to host ./data/)
+docker run --network host --rm -v ./data:/workspace/data funsearch \
+  funsearch run examples/dm_control_swingup_spec.py 1 --enable_plots
+
+# Background experiment (logs saved to host ./data/)
+docker run --network host -d -v ./data:/workspace/data funsearch \
+  funsearch run robot_search/robogrammar_program_search_spec.py RidgedTerrainTask \
+  --timeout 300 --enable_plots
+
+# Custom output path (maps to host ./my_experiments/)
+docker run --network host -it -v ./my_experiments:/workspace/my_experiments funsearch
+funsearch run examples/dm_control_swingup_spec.py 1 --output_path ./my_experiments
+
+===============================================================================
+🛠️ TROUBLESHOOTING
+===============================================================================
+
+❌ COMMON ISSUES
+----------------
+
+1. "No module named 'llm'":
+   → Install: pip install llm
+   → In Docker: Already included
+
+2. "Model not found":
+   → Install Ollama: https://ollama.com/
+   → Pull model: ollama pull starcoder-7b
+
+3. "Permission denied on data directory":
+   → Fix permissions: chmod 755 data/
+   → Or run with sudo (not recommended)
+
+4. "Matplotlib not available":
+   → Install: pip install matplotlib seaborn
+   → Or run without --enable_plots
+
+5. "Timeout errors":
+   → Increase timeout: --timeout 120
+   → Use faster model or reduce problem complexity
+
+🔍 DEBUGGING TIPS
+-----------------
+
+1. Start with small experiments (1 episode, 30s timeout)
+2. Check logs in data/TIMESTAMP/metrics.log
+3. Use --enable_plots to visualize progress
+4. Monitor LLM response quality in response_*.log files
+5. Examine syntax errors in the metrics output
+
+💡 OPTIMIZATION TIPS
+--------------------
+
+1. Use faster models for development (starcoder-7b vs starcoder2-15b)
+2. Increase --samplers for parallel speedup
+3. Tune --timeout based on problem complexity
+4. Use configuration files for reproducible experiments
+5. Mount data directory to preserve results across runs
+
+===============================================================================
+📚 ADDITIONAL RESOURCES
+===============================================================================
+
+📖 Documentation:
+- CLAUDE.md: Detailed system overview and architecture
+- README.md: Original paper and citation information
+- example_config.json: Sample configuration file
+
+🧪 Testing:
+- test_refactored_system.py: Verify installation and functionality
+- docker_build_test.sh: Test Docker build process
+
+📞 Support:
+- Check logs in data/TIMESTAMP/ for detailed error information
+- Refer to the original FunSearch paper for algorithm details
+- Contact: c.bosio@berkeley.edu for research questions
+
+===============================================================================
+Happy experimenting with interpretable control policies! 🎉
+===============================================================================
