@@ -1,11 +1,4 @@
-"""On every iteration, improve robot_v1 over the robot_vX from previous iterations.
-Make only small changes. Try to make the code short. 
-
-Each function should return a list of integers. The integers should be between 0 and 19 (inclusive). Duplicates are allowed. Return only one completed function with no additional text, explanation, or formatting.
-
-An example of a good design is: [0, 7, 1, 13, 1, 2, 16, 12, 13, 6, 4, 19, 4, 17, 5, 3, 2, 16, 4, 5, 18, 9, 8, 9, 9, 8]
-An example of a bad design is: [0, 1, 2, 3]
-"""
+# @funsearch.documentation: "docs/specs/robogrammar_list_search_documentation.txt"
 import funsearch
 from typing import List
 import requests

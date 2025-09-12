@@ -8,11 +8,8 @@ import numpy as np
 import funsearch
 from dm_control import suite
 
-<<<<<<< Updated upstream
-=======
 # Note: Regex patterns are now auto-generated from the @funsearch.evolve function signature
 # No need to manually define METHOD_MATCHER, METHOD_NAME_MATCHER, or method_str
->>>>>>> Stashed changes
 
 @funsearch.run
 def solve(num_runs) -> float:

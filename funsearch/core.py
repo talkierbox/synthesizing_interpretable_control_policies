@@ -15,6 +15,7 @@
 
 """A single-threaded implementation of the FunSearch pipeline."""
 import logging
+import time
 
 from funsearch import code_manipulation
 
@@ -32,9 +33,13 @@ def _extract_function_names(specification: str) -> tuple[str, str]:
   return evolve_functions[0], run_functions[0]
 
 
-def run(samplers, database, iterations: int = -1):
+def run(samplers, database, iterations: int = -1, metrics_tracker=None):
   """Launches a FunSearch experiment."""
-
+  
+  iteration_count = 0
+  last_summary_time = time.time()
+  summary_interval = 300  # Show summary every 5 minutes
+  
   try:
     # This loop can be executed in parallel on remote sampler machines. As each
     # sampler enters an infinite loop, without parallelization only the first
@@ -42,6 +47,17 @@ def run(samplers, database, iterations: int = -1):
     while iterations != 0:
       for s in samplers:
         s.sample()
+        iteration_count += 1
+        
+        # Periodic progress updates
+        current_time = time.time()
+        if current_time - last_summary_time >= summary_interval:
+          if metrics_tracker:
+            print(f"\n⏱️  Progress Update (Iteration {iteration_count}):")
+            print("-" * 50)
+            metrics_tracker.print_summary()
+          last_summary_time = current_time
+          
       if iterations > 0:
         iterations -= 1
   except KeyboardInterrupt:

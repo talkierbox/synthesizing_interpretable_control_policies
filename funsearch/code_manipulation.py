@@ -21,13 +21,17 @@ It implements 2 classes representing unities of code:
 - Program, which contains a code preface (which could be imports, global
   variables and classes, ...) and a list of Functions.
 """
+from __future__ import annotations
+
 import ast
 from collections.abc import Iterator, MutableSet, Sequence
 import dataclasses
 import io
+import os
+import re
 import tokenize
 
-from absl import logging
+import logging
 
 
 @dataclasses.dataclass
@@ -148,6 +152,9 @@ class ProgramVisitor(ast.NodeVisitor):
 def text_to_program(text: str) -> Program:
   """Returns Program object by parsing input text using Python AST."""
   try:
+    # Check for documentation directive and load external documentation
+    text = _load_external_documentation(text)
+    
     # We assume that the program is composed of some preface (e.g. imports,
     # classes, assignments, ...) followed by a sequence of functions.
     tree = ast.parse(text)
@@ -157,6 +164,44 @@ def text_to_program(text: str) -> Program:
   except Exception as e:
     logging.warning('Failed parsing %s', text)
     raise e
+
+
+def _load_external_documentation(text: str) -> str:
+  """Checks for @funsearch.documentation directive and loads referenced documentation."""
+  # Look for the documentation directive
+  doc_pattern = r'#\s*@funsearch\.documentation:\s*["\']([^"\']+)["\']'
+  match = re.search(doc_pattern, text)
+  
+  if match:
+    doc_path = match.group(1)
+    
+    # Try to load the documentation file
+    try:
+      # If path is relative, make it relative to the current working directory
+      if not os.path.isabs(doc_path):
+        doc_path = os.path.join(os.getcwd(), doc_path)
+      
+      with open(doc_path, 'r', encoding='utf-8') as f:
+        documentation = f.read()
+      
+      # Create a multi-line docstring comment from the documentation
+      doc_comment = '"""\n' + documentation + '\n"""'
+      
+      # Replace the directive with the loaded documentation
+      text = re.sub(doc_pattern, doc_comment, text)
+      
+      logging.info(f'Loaded external documentation from: {doc_path}')
+      
+    except FileNotFoundError:
+      logging.warning(f'Documentation file not found: {doc_path}')
+      # Remove the directive if file not found
+      text = re.sub(doc_pattern, '', text)
+    except Exception as e:
+      logging.warning(f'Failed to load documentation from {doc_path}: {e}')
+      # Remove the directive if loading fails
+      text = re.sub(doc_pattern, '', text)
+  
+  return text
 
 
 def text_to_function(text: str) -> Function:

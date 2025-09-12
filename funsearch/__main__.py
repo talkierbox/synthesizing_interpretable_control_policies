@@ -72,12 +72,8 @@ def main(ctx):
 @click.argument('inputs')
 # @click.option('--model_name', default="gpt-3.5-turbo-instruct", help='LLM model')
 # @click.option('--model_name', default="deepseek-coder", help='LLM model')
-<<<<<<< Updated upstream
-@click.option('--model_name', default="starcoder2-control", help='LLM model')
-=======
 @click.option('--config_file', default=None, type=click.File("r"), help='JSON configuration file')
 @click.option('--model_name', default="gpt-oss:20b", help='LLM model')
->>>>>>> Stashed changes
 @click.option('--output_path', default="./data/", type=click.Path(file_okay=False), help='path for logs and data')
 @click.option('--load_backup', default=None, type=click.File("rb"), help='Use existing program database')
 @click.option('--iterations', default=-1, type=click.INT, help='Max iterations per sampler')
@@ -149,14 +145,6 @@ def run(spec_file, inputs, config_file, model_name, output_path, load_backup, it
   if not log_path.exists():
     log_path.mkdir(parents=True)
     logging.info(f"Writing logs to {log_path}")
-<<<<<<< Updated upstream
-
-  model = llm.get_model(model_name)
-  # model.key = model.get_key()
-  lm = sampler.LLM(2, model, log_path)
-
-  specification = spec_file.read()
-=======
   
   metrics_tracker = MetricsTracker(timestamp, log_path)
   
@@ -167,8 +155,6 @@ def run(spec_file, inputs, config_file, model_name, output_path, load_backup, it
   # Use model name directly
   model = llm.get_model(funsearch_config.model_name)
   lm = sampler.LLM(funsearch_config.samples_per_prompt, model, log_path, metrics_tracker)
-
->>>>>>> Stashed changes
   function_to_evolve, function_to_run = core._extract_function_names(specification)
   template = code_manipulation.text_to_program(specification)
 
@@ -188,16 +174,12 @@ def run(spec_file, inputs, config_file, model_name, output_path, load_backup, it
     function_to_evolve,
     function_to_run,
     inputs,
-<<<<<<< Updated upstream
-  ) for _ in range(conf.num_evaluators)]
-=======
     funsearch_config.method_str,
     funsearch_config.method_matcher,
     funsearch_config.method_name_matcher,
     funsearch_config.timeout_seconds,
     metrics_tracker
   ) for _ in range(funsearch_config.num_evaluators)]
->>>>>>> Stashed changes
 
   # We send the initial implementation to be analysed by one of the evaluators.
   initial = template.get_function(function_to_evolve).body
@@ -209,7 +191,7 @@ def run(spec_file, inputs, config_file, model_name, output_path, load_backup, it
                    for _ in range(funsearch_config.num_samplers)]
 
   try:
-    core.run(samplers_list, database, funsearch_config.max_iterations)
+    core.run(samplers_list, database, funsearch_config.max_iterations, metrics_tracker)
   finally:
     # Save metrics and generate plots
     metrics_tracker.save_metrics()

@@ -17,28 +17,12 @@
 import ast
 from collections.abc import Sequence
 import copy
-from typing import Any, Tuple
+import re
+from typing import Any, Tuple, Pattern
 
 from funsearch import code_manipulation
 from funsearch import programs_database
 from funsearch import sandbox
-
-"""
-  Regex to find all methods named 'priority_vX'.
-  With each match, start from the 'def priority_vX(' and continue until there's a new line with any of
-  - a new 'def'
-  - ` or ' or # without indentation
-"""
-
-# use this for pendulum swingup
-METHOD_MATCHER = re.compile(r"def policy_v\d\(.*?\) -> float:(?:\s*(?:[ \t]*(?!def|#|`|').*(?:\n|$)))+")
-METHOD_NAME_MATCHER = re.compile(r"policy_v\d+")
-method_str = "def policy_v"
-
-# use this for ball in cup
-# METHOD_MATCHER = re.compile(r"def policy_v\d\(.*?\) -> np.ndarray:(?:\s*(?:[ \t]*(?!def|#|`|').*(?:\n|$)))+")
-# METHOD_NAME_MATCHER = re.compile(r"policy_v\d+")
-# method_str = "def policy_v"
 
 class _FunctionLineVisitor(ast.NodeVisitor):
   """Visitor that finds the last line number of a function with a given name."""
@@ -60,20 +44,20 @@ class _FunctionLineVisitor(ast.NodeVisitor):
     return self._function_end_line
 
 
-def _find_method_implementation(generated_code: str) -> Tuple[str, str]:
-  """Find the last method specified in METHOD_MATCHER within generated code.
+def _find_method_implementation(generated_code: str, method_matcher: Pattern, method_name_matcher: Pattern) -> Tuple[str, str]:
+  """Find the last method specified in method_matcher within generated code.
 
   Return the code and the name of the method.
   """
-  matches = METHOD_MATCHER.findall(generated_code)  
+  matches = method_matcher.findall(generated_code)  
   if not matches:
     return "", ""
   last_match = matches[-1]
-  name = METHOD_NAME_MATCHER.search(last_match).group()
+  name = method_name_matcher.search(last_match).group()
   return last_match, name
 
 
-def _trim_function_body(generated_code: str) -> str:
+def _trim_function_body(generated_code: str, method_str: str, method_matcher: Pattern, method_name_matcher: Pattern) -> str:
   """Extracts the body of the generated function, trimming anything after it."""
   if not generated_code:
     return ''
@@ -83,7 +67,7 @@ def _trim_function_body(generated_code: str) -> str:
   method_name = "fake_function_header"
   # Check is the response only a continuation for our prompt or full method implementation with header
   if method_str in generated_code:
-    code, method_name = _find_method_implementation(generated_code)
+    code, method_name = _find_method_implementation(generated_code, method_matcher, method_name_matcher)
   else:
     code = f'def {method_name}():\n{generated_code}'
 
@@ -110,9 +94,12 @@ def _sample_to_program(
     version_generated: int | None,
     template: code_manipulation.Program,
     function_to_evolve: str,
+    method_str: str,
+    method_matcher: Pattern,
+    method_name_matcher: Pattern,
 ) -> tuple[code_manipulation.Function, str]:
   """Returns the compiled generated function and the full runnable program."""
-  body = _trim_function_body(generated_code)
+  body = _trim_function_body(generated_code, method_str, method_matcher, method_name_matcher)
   if version_generated is not None:
     body = code_manipulation.rename_function_calls(
         body,
@@ -149,15 +136,11 @@ class Evaluator:
       function_to_evolve: str,
       function_to_run: str,
       inputs: Sequence[Any],
-<<<<<<< Updated upstream
-      timeout_seconds: int = 30,
-=======
       method_str: str,
       method_matcher: Pattern,
       method_name_matcher: Pattern,
       timeout_seconds: int = 30,
       metrics_tracker = None
->>>>>>> Stashed changes
   ):
     self._database = database
     self._template = template
@@ -166,13 +149,10 @@ class Evaluator:
     self._inputs = inputs
     self._timeout_seconds = timeout_seconds
     self._sandbox = sbox
-<<<<<<< Updated upstream
-=======
     self._method_matcher = method_matcher
     self._method_str = method_str
     self._method_name_matcher = method_name_matcher
     self._metrics_tracker = metrics_tracker
->>>>>>> Stashed changes
 
   def analyse(
       self,
@@ -181,10 +161,6 @@ class Evaluator:
       version_generated: int | None,
   ) -> None:
     """Compiles the sample into a program and executes it on test inputs."""
-<<<<<<< Updated upstream
-    new_function, program = _sample_to_program(
-        sample, version_generated, self._template, self._function_to_evolve)
-=======
     import time
     
     # Log program generated
@@ -204,7 +180,6 @@ class Evaluator:
       if self._metrics_tracker:
         self._metrics_tracker.log_error("syntax", str(e), sample)
       return
->>>>>>> Stashed changes
 
     scores_per_test = {}
     for current_input in self._inputs:
@@ -227,7 +202,22 @@ class Evaluator:
             
             scores_per_test[current_input] = test_output
             if self._metrics_tracker:
-              self._metrics_tracker.log_program_successful(sample, test_output, island_id)
+              # Try to get robot design from global variable (hack for robogrammar)
+              robot_design = None
+              try:
+                import sys
+                for module_name in sys.modules:
+                  if 'spec' in module_name:
+                    module = sys.modules[module_name]
+                    if hasattr(module, '_last_robot_design'):
+                      robot_design = getattr(module, '_last_robot_design')
+                      break
+              except:
+                pass
+              
+              # Pass program text and robot output for enhanced logging
+              self._metrics_tracker.log_program_successful(
+                sample, test_output, island_id, program_text=program, robot_output=robot_design)
         else:
           if self._metrics_tracker:
             if execution_time >= self._timeout_seconds:

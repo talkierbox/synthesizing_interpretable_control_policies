@@ -33,14 +33,10 @@ RUN rm -r ./funsearch ./build
 CMD /bin/bash
 
 # Enhanced debugging options
-# RUN pip install debugpy
-<<<<<<< Updated upstream
-# CMD ["python", "-Xfrozen_modules=off", "-m", "debugpy", "--listen", "0.0.0.0:5678", "--wait-for-client", "funsearch", "run", "examples/inv_pendulum_spec.py", "0.6", "--sandbox_type", "ExternalProcessSandbox"]
-=======
+# RUN pip install debugpyß
 # CMD ["python", "-Xfrozen_modules=off", "-m", "debugpy", "--listen", "0.0.0.0:5678", "--wait-for-client", "funsearch", "run", "examples/dm_control_swingup_spec.py", "1", "--sandbox_type", "ExternalProcessSandbox", "--enable_plots"]
 
 # Quick test commands for the refactored system:
 # docker run --network host -it -v ./data:/workspace/data funsearch
 # funsearch run examples/dm_control_swingup_spec.py 1 --enable_plots --timeout 60
 # funsearch run examples/dm_control_swingup_spec.py 1 --config_file example_config.json --enable_plots
->>>>>>> Stashed changes
