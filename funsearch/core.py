@@ -46,21 +46,66 @@ def run(samplers, database, iterations: int = -1, metrics_tracker=None):
     # sampler will do any work.
     while iterations != 0:
       for s in samplers:
-        s.sample()
-        iteration_count += 1
-        
-        # Periodic progress updates
-        current_time = time.time()
-        if current_time - last_summary_time >= summary_interval:
+        try:
+          s.sample()
+          iteration_count += 1
+          
+          # Periodic progress updates
+          current_time = time.time()
+          if current_time - last_summary_time >= summary_interval:
+            if metrics_tracker:
+              print(f"\n⏱️  Progress Update (Iteration {iteration_count}):")
+              print("-" * 50)
+              metrics_tracker.print_summary()
+            last_summary_time = current_time
+            
+        except Exception as sample_error:
+          # CRITICAL: Save the last LLM response that caused the crash
+          try:
+            # Find the LLM instance and save its last response
+            llm_model = getattr(s, '_llm', None)
+            if llm_model and hasattr(llm_model, 'save_crash_debug_info'):
+              llm_model.save_crash_debug_info()
+              print(f"💾 Saved crash debug info with last LLM response")
+          except:
+            pass  # Don't crash while trying to debug a crash
+          
+          # CRITICAL: Don't let a single sample crash the entire system
+          error_msg = f"Sample processing crashed at iteration {iteration_count}: {str(sample_error)}"
+          logging.error(error_msg)
+          logging.error(f"Exception type: {type(sample_error)}")
+          
+          # Log to metrics if available
           if metrics_tracker:
-            print(f"\n⏱️  Progress Update (Iteration {iteration_count}):")
-            print("-" * 50)
-            metrics_tracker.print_summary()
-          last_summary_time = current_time
+            metrics_tracker.log_error("system", error_msg)
+            
+          # Continue with next sampler instead of crashing entirely
+          print(f"⚠️  WARNING: Sample processing failed but continuing: {str(sample_error)}")
+          iteration_count += 1  # Still count as an iteration
           
       if iterations > 0:
         iterations -= 1
   except KeyboardInterrupt:
     logging.info("Keyboard interrupt. Stopping.")
+  except Exception as fatal_error:
+    # CRITICAL: Save crash debug info for fatal errors too
+    try:
+      for s in samplers:
+        llm_model = getattr(s, '_llm', None)
+        if llm_model and hasattr(llm_model, 'save_crash_debug_info'):
+          llm_model.save_crash_debug_info()
+      print(f"💾 Saved crash debug info for fatal error")
+    except:
+      pass  # Don't crash while trying to debug a crash
+    
+    # CRITICAL: Log any fatal system errors with full details
+    logging.error(f"FATAL SYSTEM ERROR: {str(fatal_error)}")
+    logging.error(f"Error type: {type(fatal_error)}")
+    
+    if metrics_tracker:
+      metrics_tracker.log_error("fatal", str(fatal_error))
+      
+    print(f"🔥 FATAL ERROR: {str(fatal_error)}")
+    raise  # Re-raise so user knows system failed
   database.backup()
 

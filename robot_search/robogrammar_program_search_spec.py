@@ -1,4 +1,4 @@
-# @funsearch.documentation: "docs/specs/rbg_search_1.txt"
+# @funsearch.documentation: "docs/specs/rbg_search_2.txt"
 
 import funsearch
 from typing import List

@@ -107,6 +107,7 @@ class MetricsTracker:
         # Program storage files
         self.programs_archive = log_path / "programs_archive.json"
         self.program_details_log = log_path / "program_details.log"
+        self._spec_logged = False  # Track if we've logged the spec once
         
         # Setup detailed program logger
         self.program_logger = logging.getLogger(f"programs.{experiment_id}")
@@ -124,7 +125,37 @@ class MetricsTracker:
         cleaned = re.sub(r'\s+', ' ', program_text.strip())
         return hashlib.sha256(cleaned.encode('utf-8')).hexdigest()[:12]
     
-    def _create_program_snippet(self, program_text: str, max_lines: int = 5) -> str:
+    def _extract_evolved_function(self, program_text: str) -> str:
+        """Extract just the evolved function(s) from the full program text."""
+        lines = program_text.strip().split('\n')
+
+        # Find lines that contain versioned functions (e.g., robot_v1, policy_v2)
+        evolved_lines = []
+        in_evolved_function = False
+        function_indent = 0
+
+        for i, line in enumerate(lines):
+            # Check if this line starts a versioned function
+            if 'def ' in line and ('_v' in line and any(c.isdigit() for c in line)):
+                in_evolved_function = True
+                function_indent = len(line) - len(line.lstrip())
+                evolved_lines.append(line)
+            elif in_evolved_function:
+                # Check if we're still in the function
+                current_indent = len(line) - len(line.lstrip())
+                if line.strip() == "":
+                    # Empty line, continue
+                    evolved_lines.append(line)
+                elif current_indent <= function_indent and line.strip():
+                    # We've reached the end of the function
+                    break
+                else:
+                    # Still in the function
+                    evolved_lines.append(line)
+
+        return '\n'.join(evolved_lines) if evolved_lines else program_text
+
+    def _create_program_snippet(self, program_text: str, max_lines: int = 20) -> str:
         """Create a condensed snippet of the program for logging."""
         lines = program_text.strip().split('\n')
         
@@ -240,6 +271,15 @@ class MetricsTracker:
             if robot_design:
                 self.program_logger.info(f"ROBOT: {robot_design}")
             self.program_logger.info(f"SNIPPET:\n{program_snippet}")
+
+            # Log the full spec once in program_details, then only evolved function
+            if not self._spec_logged:
+                self.program_logger.info(f"FULL_SPEC:\n{program_text}")
+                self._spec_logged = True
+            else:
+                # Only log the evolved function part
+                evolved_function = self._extract_evolved_function(program_text)
+                self.program_logger.info(f"EVOLVED_FUNCTION:\n{evolved_function}")
             
             # Update top programs list
             self._update_top_programs(program_hash, score)

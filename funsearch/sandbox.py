@@ -49,7 +49,22 @@ class DummySandbox:
 
     parsed_code = ast.parse(program)
     compiled_code = compile(parsed_code, filename="<ast>", mode="exec")
-    exec(compiled_code, namespace)
+
+    # Capture stdout/stderr to prevent program output from leaking to console
+    import io
+    import contextlib
+
+    original_stdout = sys.stdout
+    original_stderr = sys.stderr
+    captured_output = io.StringIO()
+
+    try:
+        with contextlib.redirect_stdout(captured_output), contextlib.redirect_stderr(captured_output):
+            exec(compiled_code, namespace)
+    finally:
+        sys.stdout = original_stdout
+        sys.stderr = original_stderr
+
     return namespace
 
 

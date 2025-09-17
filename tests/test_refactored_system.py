@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 # Add funsearch to path
-sys.path.insert(0, str(Path(__file__).parent / "funsearch"))
+sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from funsearch.funsearch_config import FunSearchConfig
 
@@ -15,7 +15,16 @@ def test_auto_regex_generation():
     print("Testing auto-generation of regex patterns...")
     
     # Test with pendulum swingup spec
-    with open("examples/dm_control_swingup_spec.py", "r") as f:
+    # Handle different working directories (local vs Docker)
+    current_dir = Path.cwd()
+    if (current_dir / "examples").exists():
+        # Running from project root (Docker case)
+        root_dir = current_dir
+    else:
+        # Running from tests directory (local case)
+        root_dir = Path(__file__).parent.parent
+    
+    with open(root_dir / "examples/dm_control_swingup_spec.py", "r") as f:
         spec_content = f.read()
     
     try:
@@ -41,7 +50,7 @@ def test_auto_regex_generation():
     
     # Test with robot search spec
     try:
-        with open("robot_search/robogrammar_program_search_spec.py", "r") as f:
+        with open(root_dir / "robot_search/robogrammar_program_search_spec.py", "r") as f:
             robot_spec_content = f.read()
         
         robot_config = FunSearchConfig.from_spec_file(robot_spec_content)

@@ -15,6 +15,8 @@ RUN pip install matplotlib==3.8.2 seaborn==0.13.0
 COPY examples ./examples
 COPY funsearch ./funsearch
 COPY config/ ./config/
+COPY robot_search ./robot_search
+COPY docs ./docs
 COPY tests/test_refactored_system.py ./tests/
 
 RUN pip install --no-deps . 

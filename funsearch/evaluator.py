@@ -162,6 +162,16 @@ class Evaluator:
   ) -> None:
     """Compiles the sample into a program and executes it on test inputs."""
     import time
+    import logging
+    
+    # CRITICAL: Log the sample before ANY processing to capture what crashed the system
+    try:
+      logging.info(f"PROCESSING SAMPLE (island={island_id}, version={version_generated})")
+      logging.info(f"SAMPLE TYPE: {type(sample)}")
+      logging.info(f"SAMPLE REPR: {repr(sample)[:500]}...")  # First 500 chars
+      logging.info(f"SAMPLE STR: {str(sample)[:500]}...")    # First 500 chars
+    except Exception as log_error:
+      logging.error(f"Failed to log sample details: {log_error}")
     
     # Log program generated
     if self._metrics_tracker:
@@ -177,8 +187,12 @@ class Evaluator:
         self._metrics_tracker.log_program_syntax_valid(sample)
       
     except Exception as e:
+      error_msg = f"Failed to process sample into program: {str(e)}"
+      logging.error(error_msg)
+      logging.error(f"Sample that caused error: {repr(sample)}")
+      
       if self._metrics_tracker:
-        self._metrics_tracker.log_error("syntax", str(e), sample)
+        self._metrics_tracker.log_error("syntax", error_msg, sample)
       return
 
     scores_per_test = {}
